@@ -90,6 +90,10 @@ const analysisTools = [
     description: "A real analysis tool I built to understand and keep the emotion data Hume's API returns. The conversations are open-sourced from Hume's API: one chat with Hume's voice AI, exported as 109 segments covering different parts of the same conversation. For each segment it charts the emotional arc of my 1,586 replies and shows what the AI said right before, what I said back, the top 5 of Hume's 48 emotion scores, and the segment's mean intensity and volatility.",
     file: "analysis-tools/emotion-arc-viewer/index.html",
     languages: ["JavaScript"], topics: ["Large Language Models"] },
+  { title: "Ghost Hunting Tools: APK Teardown",
+    description: "A static-analysis teardown of the 'Ghost Hunting Tools' Android app, written to help someone step away from believing its spirit box is real. The APK was unzipped, decompiled with jadx and apktool, and read like evidence. Findings: every 'ghost word' comes from a hardcoded 8,724-line text file shipped in the assets; free users only ever see every 5th word (the entire Pro paywall is index % 5); the timing of 'apparitions' is a scripted stochastic simulator whose full tuning constants leak out of a toString(); the 29 'EVP sounds' are pre-recorded ogg files with randomized pitch; the EMF meter is a real magnetometer readout. The page embeds the complete word bank with a live filter, reproduces the decompiled loader code, and documents the exact commands used so anyone can repeat the analysis.",
+    file: "analysis-tools/ghost-teardown/index.html",
+    languages: ["JavaScript", "Static Analysis"], topics: ["Digital Forensics", "Debunking"] },
   // { title: "Tool name", description: "One-line description.", file: "analysis-tools/tool-name.html",
   //   languages: ["Python"], topics: ["Dementia Research"] },
 ];

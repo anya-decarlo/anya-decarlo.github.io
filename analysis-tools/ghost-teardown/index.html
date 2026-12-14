@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Hunting Tools — APK Teardown</title>
+<style>
+  :root {
+    --bg: #0b0e11;
+    --panel: #14181d;
+    --panel2: #1a2027;
+    --border: #2a323c;
+    --text: #d7dee6;
+    --dim: #8b98a5;
+    --accent: #7ef0c8;
+    --warn: #ffb454;
+    --bad: #ff6b6b;
+    --mono: "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: .5px; }
+  h2 {
+    font-size: 19px; margin: 56px 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border); color: var(--accent);
+  }
+  h3 { font-size: 15px; margin: 28px 0 8px; color: var(--warn); }
+  .sub { color: var(--dim); margin-bottom: 32px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 20px 22px; margin: 16px 0;
+  }
+  .verdict {
+    border-left: 4px solid var(--bad);
+    background: linear-gradient(90deg, rgba(255,107,107,.08), transparent);
+  }
+  code, .mono { font-family: var(--mono); font-size: 13px; }
+  code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; color: var(--accent); }
+  pre {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px;
+    line-height: 1.55; color: #a9e7c9;
+  }
+  pre .c { color: #5b6b7a; }          /* comments */
+  pre .k { color: #ffb454; }          /* keywords */
+  pre .s { color: #7ec8ff; }          /* strings */
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0;
+    font-family: var(--mono); font-size: 12.5px;
+  }
+  .flow .box {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 12px; white-space: nowrap;
+  }
+  .flow .box.hot { border-color: var(--bad); color: var(--bad); }
+  .flow .arrow { color: var(--dim); }
+  .tag {
+    display: inline-block; font-family: var(--mono); font-size: 11px;
+    padding: 2px 8px; border-radius: 20px; border: 1px solid var(--border);
+    color: var(--dim); margin-right: 6px;
+  }
+  .tag.real { border-color: var(--accent); color: var(--accent); }
+  .tag.fake { border-color: var(--bad); color: var(--bad); }
+  input[type=search] {
+    width: 100%; padding: 10px 14px; font-size: 14px; margin: 10px 0 14px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: var(--mono);
+  }
+  input[type=search]:focus { outline: none; border-color: var(--accent); }
+  .count { color: var(--dim); font-size: 13px; margin-bottom: 8px; }
+  .wordgrid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 4px 14px; max-height: 480px; overflow-y: auto;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; font-family: var(--mono); font-size: 12.5px;
+  }
+  .wordgrid div { padding: 2px 0; color: var(--text); }
+  .wordgrid div:nth-child(5n+1) { color: var(--accent); } /* marks every-5th free words */
+  .legend { font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  .dot.g { background: var(--accent); } .dot.r { background: var(--bad); }
+  details { margin: 10px 0; }
+  summary { cursor: pointer; color: var(--warn); font-family: var(--mono); font-size: 13px; }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .small { font-size: 12.5px; color: var(--dim); }
+  a { color: #7ec8ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Ghost Hunting Tools — APK Teardown</h1>
+<div class="sub">Package <code>com.weaseldev.ghostdetector</code> · decompiled with jadx + apktool · Android APK, 70&nbsp;MB · analysis date 2026-12-14</div>
+
+<div class="panel verdict">
+  <h3 style="margin-top:0">Verdict: the "spirits" are a random number generator with good marketing.</h3>
+  <p>Every "ghost word" the app produces comes from a <b>hardcoded text file shipped inside the APK</b>
+  (<code>assets/wordlists/wordlist_phrases_en.txt</code>, 8,724 lines). A built-in stochastic
+  simulator decides <i>when</i> to reveal a word, using tunable constants that exist purely to
+  make the timing feel uncanny. The EVP sounds are 29 pre-recorded <code>.ogg</code> files.
+  The EMF meter reads the phone's magnetometer. Nothing contacts anything supernatural —
+  it's all client-side code you can read.</p>
+</div>
+
+<h2>0 · What kind of work is this?</h2>
+<div class="panel">
+  <p>This is <b>static binary analysis</b> — specifically an <b>APK teardown</b>, a branch of
+  digital forensics. Nobody ran the app and poked at it; the APK was treated as evidence:
+  unzipped, disassembled, and read. The deliverable is a written, reproducible account of what
+  the code actually does, aimed at a non-technical reader. Same family of work as malware
+  analysis, license-crackme writeups, and "how does X app really work" exposés — the only
+  difference is the subject is a ghost detector instead of a virus.</p>
+  <p class="small">Tooling: <code>jadx</code> (DEX → Java), <code>apktool</code> (DEX → smali +
+  resources), <code>unzip</code> (an APK is a zip archive). The word bank needed no
+  decryption at all — it ships as plaintext.</p>
+</div>
+
+<h2>1 · How a "ghost word" is produced</h2>
+<div class="panel">
+  <div class="flow">
+    <span class="box">wordlist_phrases_en.txt<br><span class="small">8,724 hardcoded strings</span></span>
+    <span class="arrow">→</span>
+    <span class="box">u35.java loader<br><span class="small">merge + filter</span></span>
+    <span class="arrow">→</span>
+    <span class="box hot">ghost simulator<br><span class="small">random walk + thresholds</span></span>
+    <span class="arrow">→</span>
+    <span class="box">word event<br><span class="small">pick from pool</span></span>
+    <span class="arrow">→</span>
+    <span class="box">ghost*.ogg playback<br><span class="small">29 files, pitch ±</span></span>
+  </div>
+  <p class="small">There is no radio, no EVP phenomenon, no sensor input required for words to appear.
+  The simulator runs on a timer and its internal "ghost strength" value drifts randomly until it
+  crosses a threshold — at which point a word from the list is displayed and a sound plays.</p>
+</div>
+
+<h2>2 · The word bank (the actual goods)</h2>
+<div class="panel">
+  <p>Two plaintext files are merged at load time: <code>wordlist_phrases_*.txt</code> and
+  <code>wordlist_names_*.txt</code>. Lines are split on <code>\n</code>, a BOM
+  (<code>﻿</code>) and a <code>»¿</code> marker are stripped, and blank lines dropped
+  (<code>u35.java</code>, case 1). Same lists exist for de, es, hi, it, pt, ru, tr.</p>
+
+  <h3>Free vs Pro — the stride trick</h3>
+  <p>Inside the loader, non-Pro users only keep <b>every 5th word</b>:</p>
+<pre><span class="c">// u35.java — wordlist loader (decompiled, comments added)</span>
+<span class="k">if</span> (!isBlank &amp;&amp; (pro || index % <span class="s">5</span> == <span class="s">0</span>)) {
+    wordPool.add(word);   <span class="c">// free tier ≈ 8,724 / 5 ≈ 1,745 words</span>
+}</pre>
+  <p class="small">That is the entire "1,800 free vs 9,000+ Pro words" paywall — an integer
+  modulo on a text file. The tuning config even names it: <code>freeListStride=5</code>.</p>
+
+  <h3>Browse the English bank</h3>
+  <div class="count" id="count"></div>
+  <input type="search" id="q" placeholder="filter words… (try: death, light, behind)">
+  <div class="wordgrid" id="grid"></div>
+  <div class="legend"><span class="dot g"></span>green = every 5th word — the slice free users actually get</div>
+</div>
+
+<h2>3 · The "ghost" simulator — tuning constants</h2>
+<div class="panel">
+  <p>Class <code>oa4</code> is a settings record whose <code>toString()</code> dumps every
+  constant the simulation uses. This is the entire personality of the fake ghost:</p>
+<pre>GhostTuning(
+  initialStrength=<span class="s">0.05</span>,  ghostUpdateIntervalSeconds=<span class="s">1.0</span>,
+  ghostUpdateMoveStrength=<span class="s">0.09</span>, noiseStrength=<span class="s">0.0</span>,
+  useUpwardBias=<span class="s">true</span>,    upwardBiasPerUpdate=<span class="s">0.005</span>,
+  useMeanReversion=<span class="s">false</span>, targetMean=<span class="s">0.35</span>,
+  meanReversionStrength=<span class="s">0.25</span>, useAntiStallKick=<span class="s">true</span>,
+  lowStrengthThreshold=<span class="s">0.1</span>, maxLowDuration=<span class="s">10.0</span>,
+  lowStrengthKick=<span class="s">0.12</span>,
+  notificationBoostMin=<span class="s">0.5</span>, notificationBoostMax=<span class="s">0.8</span>,
+  eventThreshold=<span class="s">0.45</span>,
+  minimumTimeBetweenEvents=<span class="s">15.0</span>, maximumTimeBetweenEvents=<span class="s">70.0</span>,
+  chanceProbeInterval=<span class="s">0.75</span>, chanceEventPercentage=<span class="s">10.0</span>,
+  ghostEventCost=<span class="s">0.4</span>,
+  hapticThreshold=<span class="s">0.9</span>,
+  scheduledWordMinStrength=<span class="s">0.55</span>,
+  ghostClipCount=<span class="s">29</span>,
+  pitchMin=<span class="s">0.75</span>, pitchMax=<span class="s">1.0</span>,
+  pitchStepPerModifierUnit=<span class="s">0.025</span>,
+  evpPitchModifierMin=<span class="s">-5.0</span>, evpPitchModifierMax=<span class="s">5.0</span>,
+  customWordWeightDefault=<span class="s">0.2</span>,
+  minimumCustomPickChance=<span class="s">0.0025</span>, maxCustomPickChance=<span class="s">0.05</span>,
+  pickAttempts=<span class="s">8</span>,
+  freeListStride=<span class="s">5</span>,
+  geigerThreshold=<span class="s">0.2</span>, geigerStrongThreshold=<span class="s">0.9</span>,
+  detectorUpdateInterval=<span class="s">0.1</span>, detectorColumnCount=<span class="s">7</span>,
+  strengthVariation=<span class="s">0.1</span>, measurementsHistory=<span class="s">12</span>,
+  historyColumnCount=<span class="s">38</span>, maximumDeltaSeconds=<span class="s">0.3333</span>
+)</pre>
+  <p>Translated: a hidden <b>strength</b> value updates every second, nudged upward on purpose
+  (<code>useUpwardBias</code>), kicks itself if it stalls
+  (<code>useAntiStallKick</code>, <code>lowStrengthKick</code>), and when it crosses
+  <code>eventThreshold=0.45</code> there is a ~10% chance per probe of firing a word event —
+  with events deliberately spaced 15–70 seconds apart so they feel "random but not too random".
+  Users can add custom words with a pick weight capped at 5%.</p>
+</div>
+
+<h2>4 · The rest of the trick</h2>
+<div class="panel">
+<table>
+  <tr><th>Feature</th><th>Reality</th><th>Evidence</th></tr>
+  <tr>
+    <td><span class="tag fake">FAKE</span>Spirit box words</td>
+    <td>Random picks from an 8,724-line text file, timed by a scripted stochastic simulator</td>
+    <td><code>assets/wordlists/*.txt</code>, <code>u35.java</code>, <code>oa4</code> tuning</td>
+  </tr>
+  <tr>
+    <td><span class="tag fake">FAKE</span>EVP sounds</td>
+    <td>29 pre-recorded <code>.ogg</code> files, playback pitch randomized (0.75–1.0× plus a ±5-step modifier)</td>
+    <td><code>assets/sounds/ghost/ghost1–29.ogg</code>, <code>ghostClipCount=29</code></td>
+  </tr>
+  <tr>
+    <td><span class="tag real">REAL</span>EMF meter</td>
+    <td>Actually reads the phone's magnetometer — measures real magnetic fields, which means
+    nothing paranormal, just ambient EM noise</td>
+    <td><code>SensorManager</code> usage in <code>ov5.java</code> / <code>lt5</code></td>
+  </tr>
+  <tr>
+    <td><span class="tag fake">FAKE</span>"Ghost detector" graphs</td>
+    <td>History of the same simulated strength value, graphed to look like a sensor readout</td>
+    <td><code>historyColumnCount=38</code>, <code>measurementsHistory=12</code></td>
+  </tr>
+  <tr>
+    <td><span class="tag fake">FAKE</span>Word "meaning"</td>
+    <td>Words are displayed as whole strings from the file — no phoneme synthesis, no radio sweep. Users interpret coincidence.</td>
+    <td>wordlist lines are complete uppercase phrases</td>
+  </tr>
+</table>
+</div>
+
+<h2>5 · APK contents (what's actually inside)</h2>
+<div class="panel">
+<pre>Ghost.apk (70 MB)
+├── classes.dex … classes8.dex     <span class="c"># app code, heavily obfuscated (R8)</span>
+├── assets/
+│   ├── wordlists/                 <span class="c"># ★ the entire "ghost vocabulary"</span>
+│   │   ├── wordlist_phrases_en.txt   8,724 lines
+│   │   ├── wordlist_phrases_{de,es,hi,it,pt,ru,tr}.txt
+│   │   ├── wordlist_names_en.txt      374 lines  (+ 7 more languages)
+│   ├── sounds/ghost/ghost1–29.ogg <span class="c"># ★ the 29 "EVP" sounds</span>
+│   ├── sounds/app/                 <span class="c"># UI sounds (clicks, alarms, geiger)</span>
+│   ├── help/{en,de,…}/*.html       <span class="c"># in-app help pages</span>
+│   └── … ~60 MB of ad SDKs         <span class="c"># Chartboost, AdMob, Moloco, Unity, ironSource…</span>
+└── res/                            <span class="c"># icons, layouts</span></pre>
+<p class="small">Note the size: ~60&nbsp;MB of the 70&nbsp;MB APK is advertising SDKs.
+The entire "paranormal engine" is a few KB of text files and one settings class.</p>
+</div>
+
+<h2>6 · Methods — how this teardown was done</h2>
+<div class="panel">
+  <p class="small">Everything below is reproducible on a Mac with free tools. No jailbreak, no root,
+  no special access — an APK is just a zip file.</p>
+
+  <h3>1. Extract the APK from an Android device</h3>
+  <p>Either install an extractor app on the phone (e.g. <b>APK Extractor</b>, <b>MT Manager</b>) and
+  save the app's <code>.apk</code> to storage, or pull it over USB with <code>adb</code>:</p>
+<pre><span class="c"># enable USB debugging, then:</span>
+adb shell pm list packages | grep -i ghost          <span class="c"># find package name</span>
+adb shell pm path com.weaseldev.ghostdetector     <span class="c"># locate base.apk</span>
+adb pull /data/app/~~.../base.apk Ghost.apk</pre>
+
+  <h3>2. Decompile</h3>
+<pre>brew install jadx apktool
+
+jadx -d jadx_out Ghost.apk --no-res   <span class="c"># → readable Java-ish source</span>
+apktool d Ghost.apk -o apktool_out    <span class="c"># → smali + decoded manifest/resources</span>
+unzip -l Ghost.apk | grep assets/     <span class="c"># → plain listing; APK = zip</span></pre>
+  <p class="small">jadx recovers class/method structure and string constants; apktool produces
+  smali (assembly-like) which survives cases where jadx gives up. Expect a few hundred
+  "finished with errors" warnings on a 70&nbsp;MB app — almost all in ad SDKs, not the app code.</p>
+
+  <h3>3. What to grep for</h3>
+<pre><span class="c"># the word bank is just an asset — list and extract it:</span>
+unzip -l Ghost.apk | grep wordlist
+unzip -o Ghost.apk 'assets/wordlists/*' -d out/
+
+<span class="c"># in the decompiled source, find who opens it:</span>
+grep -rn 'wordlists/' jadx_out/sources/
+grep -rn 'getAssets().open' jadx_out/sources/
+
+<span class="c"># and the paywall/tuning constants — look for toString() dumps,</span>
+<span class="c"># settings records, and modulo/stride math on list indices:</span>
+grep -rn 'Stride\|% 5\|Tuning' jadx_out/sources/</pre>
+
+  <h3>4. Reading obfuscated code</h3>
+  <ul>
+    <li>R8 strips names to <code>a</code>, <code>b</code>, <code>ex</code>… — ignore names, follow
+    <b>strings and asset paths</b>. Every feature leaves fingerprints: file names, log tags
+    (<code>Log.i("GHT", …)</code>), permission usage, and hardcoded constants.</li>
+    <li>Kotlin data classes often keep a readable <code>toString()</code> — that's how the entire
+    <code>GhostTuning</code> config leaked out of <code>oa4</code>.</li>
+    <li>When jadx fails on a method, the same method exists as smali in
+    <code>apktool_out/smali_classesN/</code> — readable with effort.</li>
+    <li>Reflection strings (<code>"tick"</code>, <code>"tick(F)Ljava/util/List;"</code>) reveal
+    method names even when bodies are stripped.</li>
+  </ul>
+</div>
+
+<h2>7 · Key decompiled code</h2>
+<div class="panel">
+<details open>
+<summary>u35.java — wordlist loader (merge + free-tier stride)</summary>
+<pre><span class="c">// loads TWO asset files and concatenates their lines</span>
+String phrases = ex.t(<span class="s">"wordlist_phrases_"</span> + lang + <span class="s">".txt"</span>);
+String names   = ex.t(<span class="s">"wordlist_names_"</span>   + lang + <span class="s">".txt"</span>);
+List lines = split(BOM_strip(phrases) + <span class="s">"\n"</span> + BOM_strip(names), <span class="s">"\n"</span>);
+
+<span class="k">for</span> (i, line <span class="k">in</span> lines) {
+    <span class="c">// handles a »¿ dedup marker, trims, drops blanks…</span>
+    <span class="k">if</span> (!blank &amp;&amp; (isPro || i % <span class="s">5</span> == <span class="s">0</span>))
+        pool.add(word);
+}
+<span class="k">return new</span> WordBank(pool, totalCount);</pre>
+</details>
+<details>
+<summary>ex.java — raw asset reader</summary>
+<pre><span class="k">public final</span> String t(String name) <span class="k">throws</span> IOException {
+    InputStream in = assets.open(<span class="s">"wordlists/"</span> + name);
+    <span class="k">return new</span> String(readAll(in), UTF_8);   <span class="c">// straight file read, no decryption</span>
+}</pre>
+</details>
+<details>
+<summary>onb.java — runtime word-bank state</summary>
+<pre><span class="k">class</span> onb {
+    WordBank b;          <span class="c">// current nnb: (List words, int total)</span>
+    List c;              <span class="c">// user-added custom words</span>
+    <span class="k">float</span> d = 0.2f;     <span class="c">// customWordWeightDefault</span>
+}</pre>
+</details>
+</div>
+
+<h2>8 · Caveats</h2>
+<div class="panel small">
+<ul>
+  <li>Code is obfuscated (R8): class names like <code>u35</code>, <code>ha4</code>, <code>oa4</code> are meaningless;
+  behavior was identified by strings, asset paths and the leaked <code>GhostTuning</code> field names.</li>
+  <li>jadx failed on ~400 methods (mostly ad SDKs); the app's own word pipeline decompiled cleanly.
+  One reflection-based <code>tick(F)</code> entry point on the engine class could not be resolved to a method body,
+  but every observable behavior — word source, gating, timing constants, sounds — is accounted for above.</li>
+  <li>The word lists look like they were compiled from public-domain / dictionary sources; the
+  <i>selection and timing</i> is the product, not the words.</li>
+</ul>
+</div>
+
+<p class="small">Generated by Devin · sources: <code>~/Desktop/Ghost.apk</code> → jadx + apktool output in
+<code>~/Desktop/ghost_apk/</code></p>
+
+</div>
+
+<script src="words_data.js"></script>
+<script>
+const grid = document.getElementById('grid');
+const q = document.getElementById('q');
+const count = document.getElementById('count');
+const MAX = 400;
+
+function render() {
+  const term = q.value.trim().toUpperCase();
+  const hits = term ? PHRASES.filter(w => w.includes(term)) : PHRASES;
+  count.textContent = `${hits.length.toLocaleString()} of ${PHRASES.length.toLocaleString()} phrases` +
+    (hits.length > MAX ? ` — showing first ${MAX}` : '');
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const w of hits.slice(0, MAX)) {
+    const d = document.createElement('div');
+    d.textContent = w;
+    frag.appendChild(d);
+  }
+  grid.appendChild(frag);
+}
+q.addEventListener('input', render);
+render();
+</script>
+</body>
+</html>
